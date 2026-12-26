@@ -124,6 +124,11 @@ public class MainActivity extends Activity {
     private GridLayout grid;
     private TextView detail;
     private LinearLayout eventList;
+    private GestureDetector gesture;
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (gesture != null) gesture.onTouchEvent(e);
+        return super.dispatchTouchEvent(e);
+    }
     private SharedPreferences prefs;
 
     @Override
@@ -147,6 +152,16 @@ public class MainActivity extends Activity {
         title.setTextColor(Color.rgb(20,20,20));
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         bar.addView(title);
+        TextView prevBtn = new TextView(this);
+        prevBtn.setText("‹"); prevBtn.setTextSize(32); prevBtn.setGravity(Gravity.CENTER);
+        prevBtn.setPadding(dp(8),0,dp(8),dp(4));
+        prevBtn.setOnClickListener(v -> { shown = shown.minusMonths(1); render(); });
+        bar.addView(prevBtn);
+        TextView nextBtn = new TextView(this);
+        nextBtn.setText("›"); nextBtn.setTextSize(32); nextBtn.setGravity(Gravity.CENTER);
+        nextBtn.setPadding(dp(8),0,dp(8),dp(4));
+        nextBtn.setOnClickListener(v -> { shown = shown.plusMonths(1); render(); });
+        bar.addView(nextBtn);
         TextView todayBtn = pill("今天");
         todayBtn.setOnClickListener(v -> { shown = YearMonth.now(); selected = LocalDate.now(); render(); });
         bar.addView(todayBtn);
@@ -207,8 +222,7 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
-        root.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
-        grid.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
+        gesture = gd;
 
         setContentView(root);
         render();
