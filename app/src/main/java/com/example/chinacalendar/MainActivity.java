@@ -23,6 +23,7 @@ import android.widget.TextView;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -134,8 +135,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        shown = YearMonth.now();
-        selected = LocalDate.now();
+        shown = YearMonth.now(ZoneId.of("Asia/Shanghai"));
+        selected = LocalDate.now(ZoneId.of("Asia/Shanghai"));
         prefs = getSharedPreferences("events", MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
@@ -163,7 +164,7 @@ public class MainActivity extends Activity {
         nextBtn.setOnClickListener(v -> { shown = shown.plusMonths(1); render(); });
         bar.addView(nextBtn);
         TextView todayBtn = pill("今天");
-        todayBtn.setOnClickListener(v -> { shown = YearMonth.now(); selected = LocalDate.now(); render(); });
+        todayBtn.setOnClickListener(v -> { shown = YearMonth.now(ZoneId.of("Asia/Shanghai")); selected = LocalDate.now(ZoneId.of("Asia/Shanghai")); render(); });
         bar.addView(todayBtn);
         TextView add = new TextView(this);
         add.setText("+");
@@ -361,13 +362,13 @@ public class MainActivity extends Activity {
                 : d.getDayOfWeek() == DayOfWeek.SATURDAY ? Color.rgb(30,100,220)
                 : Color.rgb(30,30,30);
         top.setTextColor(color);
-        if (d.equals(LocalDate.now()) || d.equals(selected)) {
+        if (d.equals(LocalDate.now(ZoneId.of("Asia/Shanghai"))) || d.equals(selected)) {
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.OVAL);
             bg.setColor(Color.TRANSPARENT);
-            bg.setStroke(dp(2), d.equals(LocalDate.now()) ? Color.rgb(220,40,40) : Color.rgb(30,100,220));
+            bg.setStroke(dp(2), d.equals(LocalDate.now(ZoneId.of("Asia/Shanghai"))) ? Color.rgb(220,40,40) : Color.rgb(30,100,220));
             top.setBackground(bg);
-            if (d.equals(LocalDate.now())) top.setTypeface(Typeface.DEFAULT_BOLD);
+            if (d.equals(LocalDate.now(ZoneId.of("Asia/Shanghai")))) top.setTypeface(Typeface.DEFAULT_BOLD);
         }
         c.addView(top, new LinearLayout.LayoutParams(dp(34), dp(34)));
 
@@ -447,7 +448,7 @@ public class MainActivity extends Activity {
         sb.append(d.getYear()).append("年").append(d.getMonthValue()).append("月")
           .append(d.getDayOfMonth()).append("日 星期")
           .append(wd[d.getDayOfWeek().getValue() - 1]);
-        if (d.equals(LocalDate.now())) sb.append("（今天）");
+        if (d.equals(LocalDate.now(ZoneId.of("Asia/Shanghai")))) sb.append("（今天）");
         sb.append("\n");
         int[] l = lunar(d);
         if (l != null) {
