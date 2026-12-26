@@ -2,6 +2,10 @@ package com.example.chinacalendar;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.view.GestureDetector;
@@ -215,6 +219,11 @@ public class MainActivity extends Activity {
         shown = YearMonth.now(ZoneId.of("Asia/Shanghai"));
         selected = LocalDate.now(ZoneId.of("Asia/Shanghai"));
         prefs = getSharedPreferences("events", MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -351,10 +360,36 @@ public class MainActivity extends Activity {
                 List<String> list = eventsOf(selected);
                 list.add((time.isEmpty() ? "全天" : time) + "\t" + t);
                 saveEvents(selected, list);
+                scheduleReminder(selected, time, t);
                 render();
             })
             .setNegativeButton("取消", null)
             .show();
+    }
+
+    /** 时间为 HH:mm 时，在选中日期北京时间该时刻设提醒；过去时间不设。 */
+    private void scheduleReminder(LocalDate date, String time, String title) {
+        if (time == null || !time.matches("([01]?\\d|2[0-3]):[0-5]\\d")) return;
+        String[] hm = time.split(":");
+        long trigger = date.atTime(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]))
+                .atZone(ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli();
+        if (trigger <= System.currentTimeMillis()) return;
+        Intent intent = new Intent(this, ReminderReceiver.class);
+        intent.putExtra("title", title);
+        intent.putExtra("time", time);
+        int code = (date.toString() + time + title).hashCode();
+        PendingIntent pi = PendingIntent.getBroadcast(this, code, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        if (am == null) return;
+        if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+        } else if (Build.VERSION.SDK_INT < 31) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+        }
+        Toast.makeText(this, "已设提醒 " + time, Toast.LENGTH_SHORT).show();
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
