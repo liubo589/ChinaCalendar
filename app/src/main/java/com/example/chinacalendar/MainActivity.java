@@ -1,9 +1,16 @@
 package com.example.chinacalendar;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.graphics.drawable.GradientDrawable;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -116,44 +123,53 @@ public class MainActivity extends Activity {
     private TextView title;
     private GridLayout grid;
     private TextView detail;
+    private LinearLayout eventList;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         shown = YearMonth.now();
         selected = LocalDate.now();
+        prefs = getSharedPreferences("events", MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(12), dp(12), dp(12));
+        root.setPadding(dp(16), dp(18), dp(16), dp(8));
         root.setBackgroundColor(Color.WHITE);
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        Button prev = navButton("‹ 上月");
-        Button next = navButton("下月 ›");
-        Button today = navButton("今天");
         title = new TextView(this);
-        title.setTextSize(20);
+        title.setTextSize(30);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.CENTER);
+        title.setTextColor(Color.rgb(20,20,20));
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        prev.setOnClickListener(v -> { shown = shown.minusMonths(1); render(); });
-        next.setOnClickListener(v -> { shown = shown.plusMonths(1); render(); });
-        today.setOnClickListener(v -> { shown = YearMonth.now(); selected = LocalDate.now(); render(); });
-        bar.addView(prev); bar.addView(title); bar.addView(today); bar.addView(next);
+        bar.addView(title);
+        TextView todayBtn = pill("今天");
+        todayBtn.setOnClickListener(v -> { shown = YearMonth.now(); selected = LocalDate.now(); render(); });
+        bar.addView(todayBtn);
+        TextView add = new TextView(this);
+        add.setText("+");
+        add.setTextSize(30);
+        add.setGravity(Gravity.CENTER);
+        add.setTextColor(Color.rgb(20,20,20));
+        add.setPadding(dp(14),0,dp(4),dp(4));
+        add.setOnClickListener(v -> addEvent());
+        bar.addView(add);
         root.addView(bar);
 
         LinearLayout week = new LinearLayout(this);
         week.setOrientation(LinearLayout.HORIZONTAL);
-        String[] wd = {"一","二","三","四","五","六","日"};
+        week.setPadding(0, dp(14), 0, dp(6));
+        String[] wd = {"日","一","二","三","四","五","六"};
         for (int i = 0; i < 7; i++) {
             TextView t = new TextView(this);
             t.setText(wd[i]);
             t.setGravity(Gravity.CENTER);
             t.setTextSize(13);
-            t.setTextColor(i >= 5 ? Color.rgb(211, 47, 47) : Color.GRAY);
+            t.setTextColor(i==0 ? Color.rgb(220,40,40) : i==6 ? Color.rgb(30,100,220) : Color.GRAY);
             t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             week.addView(t);
         }
@@ -163,25 +179,85 @@ public class MainActivity extends Activity {
         grid.setColumnCount(7);
         root.addView(grid);
 
+        View div = new View(this);
+        div.setBackgroundColor(Color.rgb(235,235,235));
+        root.addView(div, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+
         detail = new TextView(this);
-        detail.setTextSize(15);
-        detail.setPadding(dp(4), dp(14), dp(4), dp(4));
-        detail.setLineSpacing(0, 1.25f);
+        detail.setTextSize(16);
+        detail.setTypeface(Typeface.DEFAULT_BOLD);
+        detail.setPadding(dp(2), dp(12), dp(2), dp(6));
+        root.addView(detail);
+
+        eventList = new LinearLayout(this);
+        eventList.setOrientation(LinearLayout.VERTICAL);
         ScrollView sv = new ScrollView(this);
-        sv.addView(detail);
-        root.addView(sv, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        sv.addView(eventList);
+        root.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null || e2 == null) return false;
+                float dx = e2.getX() - e1.getX();
+                if (Math.abs(dx) > dp(60) && Math.abs(dx) > Math.abs(e2.getY()-e1.getY())) {
+                    shown = dx < 0 ? shown.plusMonths(1) : shown.minusMonths(1);
+                    render();
+                    return true;
+                }
+                return false;
+            }
+        });
+        root.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
+        grid.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
 
         setContentView(root);
         render();
     }
 
-    private Button navButton(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setTextSize(14);
-        b.setAllCaps(false);
+    private TextView pill(String s) {
+        TextView b = new TextView(this);
+        b.setText(s); b.setTextSize(14); b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(14), dp(6), dp(14), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(20)); bg.setColor(Color.rgb(240,240,240));
+        b.setBackground(bg);
         return b;
+    }
+
+    private List<String> eventsOf(LocalDate d) {
+        List<String> out = new ArrayList<>();
+        String v = prefs.getString(d.toString(), "");
+        if (!v.isEmpty()) for (String line : v.split("\n")) if (!line.isEmpty()) out.add(line);
+        return out;
+    }
+
+    private void saveEvents(LocalDate d, List<String> list) {
+        prefs.edit().putString(d.toString(), String.join("\n", list)).apply();
+    }
+
+    private void addEvent() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText titleEt = new EditText(this);
+        titleEt.setHint("日程标题");
+        EditText timeEt = new EditText(this);
+        timeEt.setHint("时间，如 09:30");
+        box.addView(titleEt); box.addView(timeEt);
+        new AlertDialog.Builder(this)
+            .setTitle(selected.getMonthValue() + "月" + selected.getDayOfMonth() + "日 添加日程")
+            .setView(box)
+            .setPositiveButton("保存", (dlg, w) -> {
+                String t = titleEt.getText().toString().trim();
+                if (t.isEmpty()) { Toast.makeText(this, "标题不能为空", Toast.LENGTH_SHORT).show(); return; }
+                String time = timeEt.getText().toString().trim();
+                List<String> list = eventsOf(selected);
+                list.add((time.isEmpty() ? "全天" : time) + "\t" + t);
+                saveEvents(selected, list);
+                render();
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -190,40 +266,91 @@ public class MainActivity extends Activity {
         title.setText(shown.getYear() + "年" + shown.getMonthValue() + "月");
         grid.removeAllViews();
         LocalDate first = shown.atDay(1);
-        int lead = first.getDayOfWeek().getValue() - 1; // 周一为首列
+        int lead = first.getDayOfWeek().getValue() % 7; // 周日为首列
         LocalDate start = first.minusDays(lead);
-        int cellW = (getResources().getDisplayMetrics().widthPixels - dp(24)) / 7;
-        for (int i = 0; i < 42; i++) {
-            LocalDate d = start.plusDays(i);
-            grid.addView(cell(d, cellW));
-        }
+        int cellW = (getResources().getDisplayMetrics().widthPixels - dp(32)) / 7;
+        for (int i = 0; i < 42; i++) grid.addView(cell(start.plusDays(i), cellW));
         detail.setText(describe(selected));
+        renderEvents();
+    }
+
+    private void renderEvents() {
+        eventList.removeAllViews();
+        List<String> list = eventsOf(selected);
+        if (list.isEmpty()) {
+            TextView t = new TextView(this);
+            t.setText("暂无日程，点右上角 + 添加");
+            t.setTextColor(Color.GRAY); t.setTextSize(14);
+            t.setPadding(dp(2), dp(8), 0, dp(8));
+            eventList.addView(t);
+            return;
+        }
+        for (int i = 0; i < list.size(); i++) {
+            final int idx = i;
+            String[] parts = list.get(i).split("\t", 2);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(4), dp(10), dp(4), dp(10));
+            View barv = new View(this);
+            barv.setBackgroundColor(Color.rgb(30,100,220));
+            row.addView(barv, new LinearLayout.LayoutParams(dp(4), dp(34)));
+            TextView time = new TextView(this);
+            time.setText(parts[0]); time.setTextSize(14); time.setTextColor(Color.GRAY);
+            time.setPadding(dp(12),0,dp(12),0);
+            row.addView(time);
+            TextView name = new TextView(this);
+            name.setText(parts.length > 1 ? parts[1] : parts[0]);
+            name.setTextSize(16);
+            row.addView(name);
+            row.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this).setTitle("删除日程？")
+                    .setMessage(name.getText())
+                    .setPositiveButton("删除", (dlg,w) -> {
+                        List<String> l = eventsOf(selected);
+                        if (idx < l.size()) l.remove(idx);
+                        saveEvents(selected, l); render();
+                    })
+                    .setNegativeButton("取消", null).show();
+                return true;
+            });
+            eventList.addView(row);
+        }
     }
 
     private View cell(LocalDate d, int w) {
+        FrameLayout frame = new FrameLayout(this);
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = w; lp.height = dp(62);
+        frame.setLayoutParams(lp);
+
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setGravity(Gravity.CENTER);
-        c.setPadding(0, dp(4), 0, dp(4));
-        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = w; lp.height = dp(58);
-        c.setLayoutParams(lp);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(0, dp(3), 0, 0);
+        frame.addView(c, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         boolean inMonth = YearMonth.from(d).equals(shown);
-        boolean weekend = d.getDayOfWeek() == DayOfWeek.SATURDAY || d.getDayOfWeek() == DayOfWeek.SUNDAY;
         String badge = REST.containsKey(d) ? "休" : (WORK.containsKey(d) ? "班" : null);
 
         TextView top = new TextView(this);
         top.setGravity(Gravity.CENTER);
-        top.setText(String.valueOf(d.getDayOfMonth()) + (badge == null ? "" : " " + badge));
-        top.setTextSize(16);
-        int color = !inMonth ? Color.LTGRAY
-                : "休".equals(badge) || weekend ? Color.rgb(211, 47, 47)
-                : Color.rgb(33, 33, 33);
-        if ("班".equals(badge)) color = Color.rgb(33, 33, 33);
+        top.setText(String.valueOf(d.getDayOfMonth()));
+        top.setTextSize(17);
+        int color = !inMonth ? Color.rgb(200,200,200)
+                : d.getDayOfWeek() == DayOfWeek.SUNDAY || "休".equals(badge) ? Color.rgb(220,40,40)
+                : d.getDayOfWeek() == DayOfWeek.SATURDAY ? Color.rgb(30,100,220)
+                : Color.rgb(30,30,30);
         top.setTextColor(color);
-        if (d.equals(LocalDate.now())) top.setTypeface(Typeface.DEFAULT_BOLD);
-        c.addView(top);
+        if (d.equals(LocalDate.now()) || d.equals(selected)) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(Color.TRANSPARENT);
+            bg.setStroke(dp(2), d.equals(LocalDate.now()) ? Color.rgb(220,40,40) : Color.rgb(30,100,220));
+            top.setBackground(bg);
+            if (d.equals(LocalDate.now())) top.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        c.addView(top, new LinearLayout.LayoutParams(dp(34), dp(34)));
 
         String sub = subLabel(d);
         TextView bottom = new TextView(this);
@@ -231,25 +358,29 @@ public class MainActivity extends Activity {
         bottom.setText(sub);
         bottom.setTextSize(10);
         bottom.setMaxLines(1);
-        boolean fest = isFestivalLabel(d, sub);
-        bottom.setTextColor(!inMonth ? Color.LTGRAY
-                : fest ? Color.rgb(211, 47, 47) : Color.GRAY);
+        bottom.setTextColor(!inMonth ? Color.rgb(210,210,210)
+                : isFestivalLabel(d, sub) ? Color.rgb(220,40,40) : Color.GRAY);
         c.addView(bottom);
 
-        if (d.equals(LocalDate.now()) || d.equals(selected)) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(10));
-            if (d.equals(LocalDate.now())) {
-                bg.setColor(Color.rgb(255, 235, 238));
-                bg.setStroke(dp(2), Color.rgb(211, 47, 47));
-            } else {
-                bg.setColor(Color.rgb(227, 242, 253));
-                bg.setStroke(dp(1), Color.rgb(25, 118, 210));
-            }
-            c.setBackground(bg);
+        TextView dot = new TextView(this);
+        dot.setText(eventsOf(d).isEmpty() ? " " : "●");
+        dot.setTextSize(6);
+        dot.setGravity(Gravity.CENTER);
+        dot.setTextColor(Color.rgb(30,100,220));
+        c.addView(dot);
+
+        if (badge != null) {
+            TextView b = new TextView(this);
+            b.setText(badge); b.setTextSize(10);
+            b.setTextColor("休".equals(badge) ? Color.rgb(220,40,40) : Color.GRAY);
+            FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            blp.gravity = Gravity.TOP | Gravity.END;
+            blp.rightMargin = dp(2);
+            frame.addView(b, blp);
         }
-        c.setOnClickListener(v -> { selected = d; shown = YearMonth.from(d); render(); });
-        return c;
+        frame.setOnClickListener(v -> { selected = d; shown = YearMonth.from(d); render(); });
+        return frame;
     }
 
     /** 格子小字：节日/节气优先，其次农历初一显示月名，否则农历日。 */
@@ -311,21 +442,6 @@ public class MainActivity extends Activity {
         if (!f.isEmpty()) sb.append("节日：").append(String.join("、", f)).append("\n");
         if (REST.containsKey(d)) sb.append("法定放假：休\n");
         else if (WORK.containsKey(d)) sb.append("调休补班：班\n");
-        // 本月节日一览
-        sb.append("\n— 本月节日 —\n");
-        YearMonth ym = YearMonth.from(d);
-        boolean any = false;
-        for (int i = 1; i <= ym.lengthOfMonth(); i++) {
-            LocalDate dd = ym.atDay(i);
-            List<String> ff = festivals(dd);
-            String badge = REST.containsKey(dd) ? " 休" : (WORK.containsKey(dd) ? " 班" : "");
-            if (!ff.isEmpty() || !badge.isEmpty()) {
-                sb.append(ym.getMonthValue()).append("月").append(i).append("日 ")
-                  .append(String.join("、", ff)).append(badge).append("\n");
-                any = true;
-            }
-        }
-        if (!any) sb.append("（无）\n");
         return sb.toString();
     }
 
