@@ -228,6 +228,11 @@ public class MainActivity extends Activity {
         render();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (grid != null) render();
+    }
+
     private TextView pill(String s) {
         TextView b = new TextView(this);
         b.setText(s); b.setTextSize(14); b.setGravity(Gravity.CENTER);
