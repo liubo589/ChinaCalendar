@@ -83,6 +83,18 @@ public class MainActivity extends Activity {
         SOLAR_FEST.put(801, "建军节"); SOLAR_FEST.put(910, "教师节"); SOLAR_FEST.put(1001, "国庆节");
         SOLAR_FEST.put(1031, "万圣夜"); SOLAR_FEST.put(1111, "双十一"); SOLAR_FEST.put(1224, "平安夜");
         SOLAR_FEST.put(1225, "圣诞节");
+        SOLAR_FEST.put(305, "学雷锋日"); SOLAR_FEST.put(422, "地球日");
+        SOLAR_FEST.put(423, "读书日"); SOLAR_FEST.put(424, "航天日");
+        SOLAR_FEST.put(512, "护士节"); SOLAR_FEST.put(518, "博物馆日");
+        SOLAR_FEST.put(605, "环境日"); SOLAR_FEST.put(626, "禁毒日");
+        SOLAR_FEST.put(701, "建党节·香港回归"); SOLAR_FEST.put(707, "七七事变");
+        SOLAR_FEST.put(815, "日本投降日"); SOLAR_FEST.put(903, "抗战胜利日");
+        SOLAR_FEST.put(918, "九一八事变"); SOLAR_FEST.put(930, "烈士纪念日");
+        SOLAR_FEST.put(1010, "辛亥革命纪念日"); SOLAR_FEST.put(1017, "扶贫日");
+        SOLAR_FEST.put(1025, "抗美援朝纪念日"); SOLAR_FEST.put(1109, "消防日");
+        SOLAR_FEST.put(1204, "宪法日"); SOLAR_FEST.put(1209, "一二·九运动");
+        SOLAR_FEST.put(1213, "南京大屠杀死难者国家公祭日"); SOLAR_FEST.put(1220, "澳门回归");
+        SOLAR_FEST.put(1226, "毛泽东诞辰");
     }
 
     // 法定放假（休）与调休补班（班）：2025-2027 国务院办公厅安排。格式 yyyyMMdd，区间用 ~ 连接
